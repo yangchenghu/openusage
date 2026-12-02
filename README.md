@@ -14,7 +14,7 @@ OpenUsage shows how much of your AI coding plans you've used: session and weekly
 
 对比基线为 0.7.16 的 `abf472d` 与 2026-11-13 拉取的 main `c6c14f7`；main 的变化不一定都已包含在正式版 0.8.0 中。逐厂商差异、移植来源及暂未移植的功能见[兼容维护记录](docs/research/0.7.16-provider-backports.md)。
 
-**使用本分支请自行构建，见 [Building](#building)。下面的 Homebrew 和上游 Releases 安装方式不会安装这些本地修改。**
+**使用本分支请自行构建，见 [Building](#building)。** 下面的 Homebrew 和上游 Releases 安装方式不会安装这些本地修改。本分支目前没有 Apple Developer 账号，GitHub Actions 也还不能发布本分支的 DMG，见 [Releasing](#releasing)。
 
 本分支的改动记录与验证情况见 [BRANCH_CHANGELOG.md](BRANCH_CHANGELOG.md)。
 
@@ -119,7 +119,33 @@ SwiftPM package, SwiftUI content hosted in an AppKit-owned `NSStatusItem` + cust
 
 ## Releasing
 
-Releases are automated: pushing a `v*` tag on `main` builds, signs, notarizes, and publishes a new version. A plain tag (`v0.7.1`) ships to everyone; a pre-release suffix (`v0.7.1-beta.1`) ships to the beta channel. The pipeline lives in [.github/workflows/release.yml](.github/workflows/release.yml), and the step-by-step is in the `release-swift` skill.
+Releases are automated: pushing a `v*` tag on `main` builds, signs, notarizes, and publishes a new version. A plain tag (`v0.7.1`) ships to everyone; a pre-release suffix (`v0.7.1-beta.1`) ships to the beta channel. The pipeline lives in [.github/workflows/release.yml](.github/workflows/release.yml).
+
+### 本分支：还不能发布 DMG
+
+本分支目前没有 Apple Developer 账号。没有 Developer ID 证书和公证凭据时，不要推 `v*` tag：workflow 会在导入证书或公证时失败，GitHub Releases 上不会出现 DMG。`script/release.sh` 在 CI 里拒绝发布未公证的包，因为其他 Mac 上的 Gatekeeper 会拦截它。在注册开发者计划并配好下面的 Secrets 之前，按 [Building](#building) 在本机构建。
+
+### 有开发者账号之后
+
+注册 [Apple Developer Program](https://developer.apple.com/programs/)（付费），导出 Developer ID Application 证书并填好 [Release setup](#release-setup-one-time) 里的 Secrets。然后在 `main` 上打 tag 并推送。版本号就是 tag 去掉 `v`，不用改版本文件。
+
+```sh
+git tag -a v0.7.1 -m "v0.7.1"
+git push origin v0.7.1
+```
+
+- 普通 tag（`v0.7.1`）是正式版，GitHub 标成 Latest。
+- 带后缀（`v0.7.1-beta.1`）是 Pre-release，只进 Early Access。
+
+也可以在 Actions 页手动运行 **Release**，填入已经存在的 tag。
+
+workflow 在 `macos-26` 上做三件事：
+
+1. 导入 `APPLE_CERTIFICATE`（Developer ID Application 的 `.p12`）。
+2. 运行 `./script/release.sh`：编译 universal binary（arm64 + x86_64），用 Developer ID 签名，用 `hdiutil` 生成 `dist/OpenUsage-<version>.dmg`，再公证并 staple。
+3. 创建 GitHub Release，把该 DMG 挂为可下载附件。
+
+下载地址形如 `https://github.com/<owner>/<repo>/releases/download/v0.7.1/OpenUsage-0.7.1.dmg`。CI 创建的 Release 说明是空的，跑完后用 `gh release edit` 补上。
 
 ### Release setup (one-time)
 
